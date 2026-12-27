@@ -39,6 +39,7 @@ flutter:
   assets:
     - assets/icons/mage/
     - assets/animations/
+    - shorebird.yaml
 
   fonts:
     - family: Onest

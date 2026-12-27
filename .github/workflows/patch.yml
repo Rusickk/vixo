@@ -52,7 +52,7 @@ jobs:
             TRACK="beta"
           fi
           echo "Publishing Shorebird Android patch to track: $TRACK"
-          shorebird patch android --track="$TRACK" --no-confirm -- --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          shorebird patch android --release-version=latest --track="$TRACK" --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
 
   # ---------------------------------------------------------------------------
   # 2. Windows Delta Update: builds Release & uploads per-file SHA-256 manifest

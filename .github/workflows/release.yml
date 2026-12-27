@@ -55,7 +55,7 @@ jobs:
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
-          shorebird release android --artifact apk --split-per-abi --no-confirm -- --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          shorebird release android --artifact apk --target-platform android-arm64 --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
 
       - name: Setup Flutter (fallback if Shorebird not configured yet)
         if: steps.check.outputs.shorebird != 'true'
@@ -72,7 +72,11 @@ jobs:
 
       - name: Rename and upload APK artifact
         run: |
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Vixo-arm64-v8a.apk
+          if [ -f "build/app/outputs/flutter-apk/app-release.apk" ]; then
+            cp build/app/outputs/flutter-apk/app-release.apk Vixo-arm64-v8a.apk
+          else
+            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Vixo-arm64-v8a.apk
+          fi
 
       - name: Publish APK to GitHub Release
         env:
