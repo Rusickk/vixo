@@ -16,10 +16,10 @@ permissions:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # 1. Android Full Release (Shorebird-enabled signed arm64-v8a APK)
+  # 1. Android Signed Release APK (Shorebird-enabled)
   # ---------------------------------------------------------------------------
   android-release:
-    name: Build Signed Android APK
+    name: Build Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -32,51 +32,27 @@ jobs:
           java-version: '17'
 
       - name: Decode Android signing keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEY_PROPERTIES != '' }}
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_PROPS: ${{ secrets.ANDROID_KEY_PROPERTIES }}
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > android/app/vixo-release.jks
-          printf "%s\n" "${{ secrets.ANDROID_KEY_PROPERTIES }}" > android/key.properties
-
-      - name: Check Shorebird config
-        id: check
-        run: |
-          if [ -f "shorebird.yaml" ] && [ -n "${{ secrets.SHOREBIRD_TOKEN }}" ]; then
-            echo "shorebird=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_PROPS" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/app/vixo-release.jks
+            printf "%s\n" "$KEY_PROPS" > android/key.properties
+            echo "Android release signing configured."
           else
-            echo "shorebird=false" >> "$GITHUB_OUTPUT"
+            echo "WARNING: Signing secrets missing, falling back to debug signing."
           fi
 
       - name: Setup Shorebird
-        if: steps.check.outputs.shorebird == 'true'
         uses: shorebirdtech/setup-shorebird@v1
 
       - name: Build Shorebird Android Release APK
-        if: steps.check.outputs.shorebird == 'true'
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
           shorebird release android --artifact apk --target-platform android-arm64 --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
-
-      - name: Setup Flutter (fallback if Shorebird not configured yet)
-        if: steps.check.outputs.shorebird != 'true'
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Build Flutter Android Release APK (fallback)
-        if: steps.check.outputs.shorebird != 'true'
-        run: |
-          flutter pub get
-          flutter build apk --release --split-per-abi --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
-
-      - name: Rename and upload APK artifact
-        run: |
-          if [ -f "build/app/outputs/flutter-apk/app-release.apk" ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk Vixo-arm64-v8a.apk
-          else
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Vixo-arm64-v8a.apk
-          fi
+          cp build/app/outputs/flutter-apk/app-release.apk Vixo-arm64-v8a.apk
 
       - name: Publish APK to GitHub Release
         env:
@@ -91,7 +67,7 @@ jobs:
           gh release upload "$TAG" Vixo-arm64-v8a.apk --clobber
 
   # ---------------------------------------------------------------------------
-  # 2. Windows Full Portable Zip
+  # 2. Windows Portable Zip (Shorebird-enabled)
   # ---------------------------------------------------------------------------
   windows-release:
     name: Build Windows x64 Portable Zip
@@ -100,18 +76,17 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
 
-      - name: Build Windows Release
+      - name: Build Shorebird Windows Release
+        shell: pwsh
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
-          flutter pub get
-          flutter build windows --release --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          shorebird release windows --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
 
-      - name: Package Windows Zip
+      - name: Package Windows Portable Zip
         shell: pwsh
         run: |
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "Vixo-Windows-x64.zip" -Force

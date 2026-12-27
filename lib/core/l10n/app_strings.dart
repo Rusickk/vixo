@@ -237,8 +237,8 @@ class AppStrings {
       ? 'Перезапустите приложение, чтобы применить изменения.'
       : 'Restart the app to apply the update.';
   String get updatePatchDesc => isRu
-      ? 'Будет скачан только обновлённый код без переустановки APK.'
-      : 'Only the changed code will be downloaded without reinstalling the APK.';
+      ? 'Будет скачан только обновлённый код без переустановки приложения.'
+      : 'Only the changed code will be downloaded without reinstalling the app.';
   String updateDeltaDesc(int filesCount, String sizeLabel) => isRu
       ? 'Изменилось файлов: $filesCount ($sizeLabel). Приложение перезапустится автоматически.'
       : 'Changed files: $filesCount ($sizeLabel). The app will restart automatically.';
