@@ -42,7 +42,6 @@ jobs:
           elif [[ "$REF_NAME" == v* ]]; then
             TAG="$REF_NAME"
           else
-            # Auto-increment from highest existing vX.YYY tag
             MAX_SEQ=0
             for t in $(git tag -l 'v*'); do
               CLEAN="${t#v}"
@@ -61,7 +60,6 @@ jobs:
             TAG="v${MAJ}.${MIN}"
           fi
 
-          # Derive numeric sequence & valid semver (for pubspec/Android/Windows)
           CLEAN="${TAG#v}"
           if [[ "$CLEAN" =~ ^([0-9]+)\.([0-9]{3})$ ]]; then
             MAJ=$((10#${BASH_REMATCH[1]}))
@@ -85,6 +83,7 @@ jobs:
     name: Build Android APK (${{ needs.version.outputs.tag }})
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -94,6 +93,17 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Cache Shorebird, Pub & Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.shorebird/bin/cache
+            ~/.pub-cache
+            ~/.gradle/caches
+          key: shorebird-linux-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            shorebird-linux-
 
       - name: Decode Android signing keystore
         env:
@@ -135,9 +145,20 @@ jobs:
     name: Build Windows x64 Zip (${{ needs.version.outputs.tag }})
     needs: version
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Cache Shorebird & Pub
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\.shorebird\bin\cache
+            ~\AppData\Local\Pub\Cache
+          key: shorebird-win-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            shorebird-win-
 
       - name: Setup Shorebird
         uses: shorebirdtech/setup-shorebird@v1

@@ -20,6 +20,7 @@ jobs:
   android-patch:
     name: Android OTA Patch
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,6 +30,17 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Cache Shorebird, Pub & Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.shorebird/bin/cache
+            ~/.pub-cache
+            ~/.gradle/caches
+          key: shorebird-linux-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            shorebird-linux-
 
       - name: Setup Shorebird
         uses: shorebirdtech/setup-shorebird@v1
@@ -49,9 +61,20 @@ jobs:
   windows-patch:
     name: Windows OTA Patch
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Cache Shorebird & Pub
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~\.shorebird\bin\cache
+            ~\AppData\Local\Pub\Cache
+          key: shorebird-win-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            shorebird-win-
 
       - name: Setup Shorebird
         uses: shorebirdtech/setup-shorebird@v1
