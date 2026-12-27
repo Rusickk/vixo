@@ -227,8 +227,8 @@ class AppStrings {
   String get updateReadyRestart =>
       isRu ? 'Обновление загружено' : 'Update downloaded';
   String get updateReadyRestartDesc => isRu
-      ? 'Перезапустите приложение, чтобы применить изменения.'
-      : 'Restart the app to apply the update.';
+      ? 'Перезапустите Vixo, чтобы применить обновление.'
+      : 'Restart Vixo to apply the update.';
   String get updatePatchDesc => isRu
       ? 'Будет скачан только обновлённый код без переустановки приложения.'
       : 'Only the changed code will be downloaded without reinstalling the app.';
