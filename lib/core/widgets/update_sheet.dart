@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../icons/vixo_icons.dart';
@@ -9,9 +12,8 @@ import '../theme/vixo_typography.dart';
 import 'vixo_bottom_sheet.dart';
 import 'vixo_buttons.dart';
 
-/// Opens the Vixo OTA / Delta Update bottom sheet.
-/// If [initialResult] is provided, renders it immediately; otherwise checks for
-/// updates upon opening.
+/// Opens the Vixo Update bottom sheet (handles both Shorebird OTA patches and
+/// GitHub Full Releases).
 Future<void> showVixoUpdateSheet(
   BuildContext context, {
   VixoUpdateCheckResult? initialResult,
@@ -37,6 +39,7 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
   VixoUpdateCheckResult? _result;
   bool _checking = false;
   bool _downloading = false;
+  bool _extracting = false;
   double _progress = 0;
   String? _downloadError;
 
@@ -68,29 +71,43 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
 
     setState(() {
       _downloading = true;
+      _extracting = false;
       _progress = 0;
       _downloadError = null;
     });
 
     try {
-      await VixoUpdater.instance.applyUpdate(
+      final needsRestartPrompt = await VixoUpdater.instance.applyUpdate(
         res,
-        onProgress: (p) {
+        onProgress: (p, {bool extracting = false}) {
           if (!mounted) return;
-          setState(() => _progress = p);
+          setState(() {
+            _progress = p;
+            _extracting = extracting;
+          });
         },
       );
       if (!mounted) return;
-      setState(() {
-        _downloading = false;
-        _result = const VixoUpdateCheckResult(
-          state: VixoUpdateState.restartRequired,
-        );
-      });
+      if (needsRestartPrompt) {
+        setState(() {
+          _downloading = false;
+          _extracting = false;
+          _result = const VixoUpdateCheckResult(
+            state: VixoUpdateState.restartRequired,
+          );
+        });
+      } else {
+        setState(() {
+          _downloading = false;
+          _extracting = false;
+        });
+        Navigator.of(context).pop();
+      }
     } catch (e) {
       if (!mounted) return;
       setState(() {
         _downloading = false;
+        _extracting = false;
         _downloadError = e.toString();
       });
     }
@@ -128,7 +145,9 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
           ] else if (_downloading) ...[
             const SizedBox(height: 8),
             Text(
-              strings.updateDownloading,
+              _extracting
+                  ? strings.updateExtracting
+                  : strings.updateDownloading,
               textAlign: TextAlign.center,
               style: VixoTypography.cardTitle,
             ),
@@ -136,18 +155,20 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
             ClipRRect(
               borderRadius: BorderRadius.circular(VixoSpacing.radiusPill),
               child: LinearProgressIndicator(
-                value: _progress > 0 ? _progress : null,
+                value: _extracting ? null : (_progress > 0 ? _progress : null),
                 minHeight: 6,
                 backgroundColor: VixoColors.surfaceElevated,
                 color: VixoColors.accent,
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              '${(_progress * 100).round()}%',
-              textAlign: TextAlign.center,
-              style: VixoTypography.caption,
-            ),
+            if (!_extracting) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${(_progress * 100).round()}%',
+                textAlign: TextAlign.center,
+                style: VixoTypography.caption,
+              ),
+            ],
             const SizedBox(height: 8),
           ] else if (_downloadError != null) ...[
             Text(
@@ -206,28 +227,32 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
           ],
         );
 
-      case VixoUpdateState.windowsDeltaAvailable:
-        final sizeStr = VixoUpdater.formatBytes(res.totalDownloadBytes);
+      case VixoUpdateState.fullReleaseAvailable:
+        final tag = res.remoteVersion ?? '';
+        final sizeText = res.totalDownloadBytes > 0
+            ? ' · ${VixoUpdater.formatBytes(res.totalDownloadBytes)}'
+            : '';
+        final isWindows = !kIsWeb && Platform.isWindows;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              res.remoteVersion != null
-                  ? '${strings.updateAvailable} · v${res.remoteVersion}'
-                  : strings.updateAvailable,
+              '${strings.updateFullReleaseAvailable(tag)}$sizeText',
               textAlign: TextAlign.center,
               style: VixoTypography.cardTitle,
             ),
             const SizedBox(height: 6),
             Text(
-              strings.updateDeltaDesc(res.deltaFiles.length, sizeStr),
+              isWindows
+                  ? strings.updateFullReleaseWindowsDesc
+                  : strings.updateFullReleaseDesc,
               textAlign: TextAlign.center,
               style: VixoTypography.bodySmall,
             ),
             const SizedBox(height: 20),
             VixoPrimaryButton(
-              label: strings.updateNow,
+              label: strings.downloadRelease,
               iconAsset: VixoIcons.download,
               onTap: _startUpdate,
             ),
@@ -252,9 +277,8 @@ class _UpdateSheetBodyState extends State<_UpdateSheetBody> {
             ),
             const SizedBox(height: 20),
             VixoPrimaryButton(
-              label: strings.restartNow,
-              iconAsset: VixoIcons.forward,
-              onTap: VixoUpdater.instance.exitAppForRestart,
+              label: strings.closeApp,
+              onTap: VixoUpdater.instance.closeAppForManualRestart,
             ),
           ],
         );

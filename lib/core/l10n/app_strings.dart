@@ -219,24 +219,32 @@ class AppStrings {
   String get checkingUpdates =>
       isRu ? 'Проверка обновлений...' : 'Checking for updates...';
   String get updateAvailable =>
-      isRu ? 'Доступно обновление' : 'Update available';
+      isRu ? 'Доступно OTA-обновление' : 'OTA update available';
+  String updateFullReleaseAvailable(String tag) =>
+      isRu ? 'Доступен релиз $tag' : 'Release $tag available';
+  String get updateFullReleaseDesc => isRu
+      ? 'Полное обновление приложения. Все настройки сохранятся.'
+      : 'Full app update. All settings will be preserved.';
+  String get updateFullReleaseWindowsDesc => isRu
+      ? 'Скачается и установится новая версия. Закройте и откройте Vixo вручную. Настройки сохранятся.'
+      : 'Downloads and installs the new version. Reopen Vixo manually. Settings are preserved.';
   String get updateUpToDate =>
       isRu ? 'Установлена последняя версия' : 'You are up to date';
   String get updateDownloading =>
       isRu ? 'Загрузка обновления...' : 'Downloading update...';
+  String get updateExtracting =>
+      isRu ? 'Распаковка обновления...' : 'Extracting update...';
   String get updateReadyRestart =>
       isRu ? 'Обновление загружено' : 'Update downloaded';
   String get updateReadyRestartDesc => isRu
-      ? 'Перезапустите Vixo, чтобы применить обновление.'
-      : 'Restart Vixo to apply the update.';
+      ? 'Закройте и откройте Vixo вручную, чтобы применить обновление.'
+      : 'Close and reopen Vixo manually to apply the update.';
   String get updatePatchDesc => isRu
       ? 'Будет скачан только обновлённый код без переустановки приложения.'
       : 'Only the changed code will be downloaded without reinstalling the app.';
-  String updateDeltaDesc(int filesCount, String sizeLabel) => isRu
-      ? 'Изменилось файлов: $filesCount ($sizeLabel). Приложение перезапустится автоматически.'
-      : 'Changed files: $filesCount ($sizeLabel). The app will restart automatically.';
   String get updateNow => isRu ? 'Обновить' : 'Update now';
-  String get restartNow => isRu ? 'Перезапустить' : 'Restart now';
+  String get downloadRelease => isRu ? 'Скачать релиз' : 'Download release';
+  String get closeApp => isRu ? 'Закрыть Vixo' : 'Close Vixo';
   String get later => isRu ? 'Позже' : 'Later';
   String get updateError =>
       isRu ? 'Не удалось проверить обновления' : 'Failed to check for updates';
