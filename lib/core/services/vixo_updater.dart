@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
@@ -144,15 +143,21 @@ class VixoUpdater {
     onProgress?.call(1.0);
   }
 
-  /// Restarts Windows executable or closes Android cleanly so the new
-  /// Shorebird patch loads immediately.
-  void exitAppForRestart() {
+  /// Restarts Windows automatically (spawns detached relauncher before exiting)
+  /// and terminates the Android process cleanly (`exit(0)`) so the Shorebird
+  /// engine cold-boots the downloaded patch on next launch (`SystemNavigator.pop`
+  /// only backgrounds the Activity without restarting the Dart VM).
+  Future<void> exitAppForRestart() async {
     if (kIsWeb) return;
-    if (Platform.isAndroid) {
-      SystemNavigator.pop();
-    } else if (Platform.isWindows) {
+    if (Platform.isWindows) {
       final exePath = Platform.resolvedExecutable;
-      Process.start(exePath, const [], mode: ProcessStartMode.detached);
+      await Process.start(
+        'cmd.exe',
+        ['/c', 'timeout /t 1 /nobreak >nul && start "" "$exePath"'],
+        mode: ProcessStartMode.detached,
+      );
+      exit(0);
+    } else if (Platform.isAndroid) {
       exit(0);
     }
   }
