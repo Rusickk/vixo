@@ -15,12 +15,12 @@ concurrency:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # 1. Android OTA Patch (Shorebird): pushes ONLY changed Dart code
+  # 1. Android OTA Patch: patches EVERY active Android release (0.0.1+1, 0.0.4+4, ...)
   # ---------------------------------------------------------------------------
   android-patch:
     name: Android OTA Patch
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -45,7 +45,7 @@ jobs:
           restore-keys: |
             shorebird-linux-v2-
 
-      - name: Publish Android OTA patch
+      - name: Publish Android OTA patch to all active releases
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
@@ -53,15 +53,28 @@ jobs:
             echo "Skipping: shorebird.yaml or SHOREBIRD_TOKEN not set."
             exit 0
           fi
-          shorebird patch android --release-version=latest --track=stable --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+
+          RELEASES=$(shorebird releases list | awk '/android: active/ { print $2 }' | grep -v '^1\.0\.0+1$' || true)
+          if [ -z "$RELEASES" ]; then
+            echo "No active Android releases found."
+            exit 0
+          fi
+
+          for VER in $RELEASES; do
+            echo "=== Patching Android release $VER ==="
+            shorebird patch android \
+              --release-version="$VER" \
+              --track=stable \
+              --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          done
 
   # ---------------------------------------------------------------------------
-  # 2. Windows OTA Patch (Shorebird): pushes ONLY changed Dart code
+  # 2. Windows OTA Patch: patches EVERY active Windows release (0.0.1+1, 0.0.4+4, ...)
   # ---------------------------------------------------------------------------
   windows-patch:
     name: Windows OTA Patch
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -79,7 +92,7 @@ jobs:
           restore-keys: |
             shorebird-win-v2-
 
-      - name: Publish Windows OTA patch
+      - name: Publish Windows OTA patch to all active releases
         shell: pwsh
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
@@ -88,4 +101,28 @@ jobs:
             Write-Host "Skipping: shorebird.yaml or SHOREBIRD_TOKEN not set."
             exit 0
           }
-          shorebird patch windows --release-version=latest --track=stable --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+
+          $lines = shorebird releases list
+          $versions = @()
+          foreach ($line in $lines) {
+            if ($line -match '^\s*\d+\s+(\S+)\s+.*windows:\s*active') {
+              $ver = $Matches[1]
+              if ($ver -ne '1.0.0+1') {
+                $versions += $ver
+              }
+            }
+          }
+
+          if ($versions.Count -eq 0) {
+            Write-Host "No active Windows releases found."
+            exit 0
+          }
+
+          foreach ($ver in $versions) {
+            Write-Host "=== Patching Windows release $ver ==="
+            shorebird patch windows `
+              --release-version=$ver `
+              --track=stable `
+              --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
