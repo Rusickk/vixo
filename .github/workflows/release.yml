@@ -7,19 +7,83 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0 or v1.0.1-beta.1)'
-        required: true
-        default: 'v1.0.0'
+        description: 'Optional tag (leave empty to auto-increment: v0.001 -> v0.002 -> ... -> v1.000)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
 
 jobs:
   # ---------------------------------------------------------------------------
+  # 0. Compute sequential version: 0.001 -> 0.002 -> ... -> 0.999 -> 1.000
+  # ---------------------------------------------------------------------------
+  version:
+    name: Resolve Version
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.calc.outputs.tag }}
+      seq: ${{ steps.calc.outputs.seq }}
+      semver: ${{ steps.calc.outputs.semver }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate version
+        id: calc
+        run: |
+          INPUT_TAG="${{ github.event.inputs.tag }}"
+          REF_NAME="${{ github.ref_name }}"
+
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          elif [[ "$REF_NAME" == v* ]]; then
+            TAG="$REF_NAME"
+          else
+            # Auto-increment from highest existing vX.YYY tag
+            MAX_SEQ=0
+            for t in $(git tag -l 'v*'); do
+              CLEAN="${t#v}"
+              if [[ "$CLEAN" =~ ^([0-9]+)\.([0-9]{3})$ ]]; then
+                MAJ=$((10#${BASH_REMATCH[1]}))
+                MIN=$((10#${BASH_REMATCH[2]}))
+                VAL=$((MAJ * 1000 + MIN))
+                if [ "$VAL" -gt "$MAX_SEQ" ]; then
+                  MAX_SEQ=$VAL
+                fi
+              fi
+            done
+            NEXT_SEQ=$((MAX_SEQ + 1))
+            MAJ=$((NEXT_SEQ / 1000))
+            MIN=$(printf "%03d" $((NEXT_SEQ % 1000)))
+            TAG="v${MAJ}.${MIN}"
+          fi
+
+          # Derive numeric sequence & valid semver (for pubspec/Android/Windows)
+          CLEAN="${TAG#v}"
+          if [[ "$CLEAN" =~ ^([0-9]+)\.([0-9]{3})$ ]]; then
+            MAJ=$((10#${BASH_REMATCH[1]}))
+            MIN=$((10#${BASH_REMATCH[2]}))
+            SEQ=$((MAJ * 1000 + MIN))
+            SEMVER="${MAJ}.0.${MIN}"
+          else
+            SEQ=1
+            SEMVER="0.0.1"
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "seq=$SEQ" >> "$GITHUB_OUTPUT"
+          echo "semver=$SEMVER" >> "$GITHUB_OUTPUT"
+          echo "Resolved release: tag=$TAG seq=$SEQ semver=$SEMVER"
+
+  # ---------------------------------------------------------------------------
   # 1. Android Signed Release APK (Shorebird-enabled)
   # ---------------------------------------------------------------------------
   android-release:
-    name: Build Android APK
+    name: Build Android APK (${{ needs.version.outputs.tag }})
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -39,9 +103,6 @@ jobs:
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_PROPS" ]; then
             echo "$KEYSTORE_B64" | base64 --decode > android/app/vixo-release.jks
             printf "%s\n" "$KEY_PROPS" > android/key.properties
-            echo "Android release signing configured."
-          else
-            echo "WARNING: Signing secrets missing, falling back to debug signing."
           fi
 
       - name: Setup Shorebird
@@ -51,26 +112,28 @@ jobs:
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
-          shorebird release android --artifact apk --target-platform android-arm64 --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
-          cp build/app/outputs/flutter-apk/app-release.apk Vixo-arm64-v8a.apk
+          shorebird release android \
+            --artifact apk \
+            --target-platform android-arm64 \
+            --build-name=${{ needs.version.outputs.semver }} \
+            --build-number=${{ needs.version.outputs.seq }} \
+            --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          cp build/app/outputs/flutter-apk/app-release.apk "Vixo-${{ needs.version.outputs.tag }}-arm64-v8a.apk"
 
       - name: Publish APK to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
-          PRERELEASE=""
-          if [[ "$TAG" == *"beta"* ]]; then
-            PRERELEASE="--prerelease"
-          fi
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Vixo $TAG" --generate-notes $PRERELEASE
-          gh release upload "$TAG" Vixo-arm64-v8a.apk --clobber
+          TAG="${{ needs.version.outputs.tag }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Vixo $TAG" --generate-notes
+          gh release upload "$TAG" "Vixo-${TAG}-arm64-v8a.apk" --clobber
 
   # ---------------------------------------------------------------------------
   # 2. Windows Portable Zip (Shorebird-enabled)
   # ---------------------------------------------------------------------------
   windows-release:
-    name: Build Windows x64 Portable Zip
+    name: Build Windows x64 Zip (${{ needs.version.outputs.tag }})
+    needs: version
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -84,28 +147,25 @@ jobs:
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
-          shorebird release windows --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          shorebird release windows `
+            --build-name=${{ needs.version.outputs.semver }} `
+            --build-number=${{ needs.version.outputs.seq }} `
+            --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
 
       - name: Package Windows Portable Zip
         shell: pwsh
         run: |
-          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "Vixo-Windows-x64.zip" -Force
+          $tag = "${{ needs.version.outputs.tag }}"
+          Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "Vixo-$tag-Windows-x64.zip" -Force
 
       - name: Publish Windows Zip to GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          $tag = "${{ github.event.inputs.tag }}"
-          if ([string]::IsNullOrEmpty($tag)) { $tag = "${{ github.ref_name }}" }
-          $isBeta = $tag -like "*beta*"
-
+          $tag = "${{ needs.version.outputs.tag }}"
           gh release view $tag *> $null
           if ($LASTEXITCODE -ne 0) {
-            if ($isBeta) {
-              gh release create $tag --title "Vixo $tag" --generate-notes --prerelease
-            } else {
-              gh release create $tag --title "Vixo $tag" --generate-notes
-            }
+            gh release create $tag --title "Vixo $tag" --generate-notes
           }
-          gh release upload $tag Vixo-Windows-x64.zip --clobber
+          gh release upload $tag "Vixo-$tag-Windows-x64.zip" --clobber

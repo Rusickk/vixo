@@ -72,22 +72,32 @@ class VixoUpdater {
       ? UpdateTrack.beta
       : UpdateTrack.stable;
 
-  /// Returns formatted app version, e.g. `1.0.0` or `1.0.0 (patch #3)`.
+  /// Formats a sequential build/patch number as `0.001` .. `0.999` .. `1.000`.
+  static String formatDisplayVersion(int sequence) {
+    final safe = sequence < 1 ? 1 : sequence;
+    final major = safe ~/ 1000;
+    final minor = (safe % 1000).toString().padLeft(3, '0');
+    return '$major.$minor';
+  }
+
+  /// Returns formatted app version (`0.001`, `0.002`, ..., `0.999`, `1.000`),
+  /// automatically advancing with each installed Shorebird OTA patch.
   Future<String> getVersionLabel({String patchWord = 'patch'}) async {
     try {
       final info = await PackageInfo.fromPlatform();
-      final base = info.version;
+      final baseSeq = int.tryParse(info.buildNumber) ?? 1;
+      int patchNum = 0;
       if (!kIsWeb && _shorebird.isAvailable) {
         try {
           final patch = await _shorebird.readCurrentPatch();
           if (patch != null) {
-            return '$base ($patchWord #${patch.number})';
+            patchNum = patch.number;
           }
         } catch (_) {}
       }
-      return base;
+      return formatDisplayVersion(baseSeq + patchNum);
     } catch (_) {
-      return '1.0.0';
+      return '0.001';
     }
   }
 
