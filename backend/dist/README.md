@@ -1,0 +1,1 @@
+This folder contains the built output assets for the worker "vixo-api" generated at 2026-12-24T16:36:58.108Z.

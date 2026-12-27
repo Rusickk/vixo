@@ -1,0 +1,138 @@
+name: Vixo OTA Patch & Windows Delta
+
+on:
+  push:
+    branches:
+      - main
+      - beta
+    paths-ignore:
+      - 'backend/**'
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: patch-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Android OTA Patch (Shorebird): pushes ONLY changed Dart code (no APK)
+  # ---------------------------------------------------------------------------
+  android-patch:
+    name: Android OTA Patch (${{ github.ref_name }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Shorebird config
+        id: check
+        run: |
+          if [ -f "shorebird.yaml" ] && [ -n "${{ secrets.SHOREBIRD_TOKEN }}" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Shorebird patch: shorebird.yaml or SHOREBIRD_TOKEN not configured yet."
+          fi
+
+      - name: Setup Shorebird
+        if: steps.check.outputs.ready == 'true'
+        uses: shorebirdtech/setup-shorebird@v1
+
+      - name: Publish Android OTA patch
+        if: steps.check.outputs.ready == 'true'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          TRACK="stable"
+          if [ "${{ github.ref_name }}" = "beta" ]; then
+            TRACK="beta"
+          fi
+          echo "Publishing Shorebird Android patch to track: $TRACK"
+          shorebird patch android --track="$TRACK" --no-confirm -- --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+
+  # ---------------------------------------------------------------------------
+  # 2. Windows Delta Update: builds Release & uploads per-file SHA-256 manifest
+  # ---------------------------------------------------------------------------
+  windows-delta:
+    name: Windows Delta (${{ github.ref_name }})
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows Release
+        run: flutter build windows --release --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+
+      - name: Generate SHA-256 delta manifest and stage assets
+        shell: pwsh
+        run: |
+          $releaseDir = Resolve-Path "build/windows/x64/runner/Release"
+          $uploadDir = New-Item -ItemType Directory -Force -Path "delta_upload"
+          $pubspec = Get-Content "pubspec.yaml" -Raw
+          $version = if ($pubspec -match 'version:\s*([^\s+]+)') { $Matches[1] } else { "1.0.0" }
+
+          $entries = @()
+          $files = Get-ChildItem -Path $releaseDir -Recurse -File
+          foreach ($f in $files) {
+            $rel = $f.FullName.Substring($releaseDir.Path.Length + 1).Replace('\', '/')
+            # Flatten relative path into a GitHub Release-safe asset filename
+            $assetName = $rel -replace '/', '__' -replace '[^a-zA-Z0-9._-]', '_'
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            Copy-Item -Path $f.FullName -Destination (Join-Path $uploadDir.FullName $assetName) -Force
+            $entries += [ordered]@{
+              path   = $rel
+              sha256 = $hash
+              size   = $f.Length
+              asset  = $assetName
+            }
+          }
+
+          $manifest = [ordered]@{
+            version   = $version
+            channel   = if ("${{ github.ref_name }}" -eq "beta") { "beta" } else { "release" }
+            commit    = "${{ github.sha }}".Substring(0, 7)
+            timestamp = (Get-Date).ToUniversalTime().ToString("o")
+            files     = $entries
+          }
+          $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $uploadDir.FullName "manifest.json") -Encoding UTF8
+          Write-Host "Staged $($entries.Count) files for Windows delta manifest (v$version)."
+
+      - name: Publish Windows delta assets to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $isBeta = "${{ github.ref_name }}" -eq "beta"
+          $tag = if ($isBeta) { "win-beta" } else { "win-release" }
+          $title = if ($isBeta) { "Windows Beta (Delta)" } else { "Windows Release (Delta)" }
+          $notes = "Automatic Windows delta update from commit ${{ github.sha }}."
+
+          $exists = $true
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) { $exists = $false }
+
+          if (-not $exists) {
+            if ($isBeta) {
+              gh release create $tag --title $title --notes $notes --prerelease
+            } else {
+              gh release create $tag --title $title --notes $notes
+            }
+          } else {
+            gh release edit $tag --title $title --notes $notes
+          }
+
+          $assetFiles = Get-ChildItem -Path "delta_upload" -File | ForEach-Object { $_.FullName }
+          gh release upload $tag $assetFiles --clobber
