@@ -15,7 +15,6 @@ class VixoSettings extends ChangeNotifier {
   static const String _keyImageProxy = 'vixo_use_image_proxy';
   static const String _keyWindowsMica = 'vixo_use_windows_mica';
   static const String _keyLargeMobileBackdrop = 'vixo_large_mobile_backdrop';
-  static const String _keyUpdateChannel = 'vixo_update_channel';
 
   SharedPreferences? _prefs;
 
@@ -23,14 +22,11 @@ class VixoSettings extends ChangeNotifier {
   bool _useImageProxy = true;
   bool _useWindowsMica = false;
   bool _largeMobileBackdrop = false;
-  String _updateChannel = 'release';
 
   String get lang => _lang;
   bool get useImageProxy => _useImageProxy;
   bool get useWindowsMica => _useWindowsMica;
   bool get largeMobileBackdrop => _largeMobileBackdrop;
-  String get updateChannel => _updateChannel;
-  bool get isBetaChannel => _updateChannel == 'beta';
 
   /// True when Windows 11 Mica backdrop is currently active.
   bool get isMicaActive => WindowConfig.isWindowsDesktop && _useWindowsMica;
@@ -51,10 +47,6 @@ class VixoSettings extends ChangeNotifier {
       _useImageProxy = prefs.getBool(_keyImageProxy) ?? true;
       _useWindowsMica = prefs.getBool(_keyWindowsMica) ?? false;
       _largeMobileBackdrop = prefs.getBool(_keyLargeMobileBackdrop) ?? false;
-      final savedChannel = prefs.getString(_keyUpdateChannel);
-      if (savedChannel == 'release' || savedChannel == 'beta') {
-        _updateChannel = savedChannel!;
-      }
     } catch (e) {
       debugPrint('[VixoSettings] Failed to load preferences: $e');
     }
@@ -87,14 +79,6 @@ class VixoSettings extends ChangeNotifier {
     if (_largeMobileBackdrop == value) return;
     _largeMobileBackdrop = value;
     _prefs?.setBool(_keyLargeMobileBackdrop, value);
-    notifyListeners();
-  }
-
-  void setUpdateChannel(String value) {
-    final normalized = value == 'beta' ? 'beta' : 'release';
-    if (_updateChannel == normalized) return;
-    _updateChannel = normalized;
-    _prefs?.setString(_keyUpdateChannel, normalized);
     notifyListeners();
   }
 }

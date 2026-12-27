@@ -5,8 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart';
 
-import '../settings/vixo_settings.dart';
-
 /// GitHub repository in `owner/repo` format.
 const String kVixoGithubRepo = String.fromEnvironment(
   'VIXO_GITHUB_REPO',
@@ -67,9 +65,7 @@ class VixoUpdater {
 
   final ShorebirdUpdater _shorebird = ShorebirdUpdater();
 
-  UpdateTrack get _track => VixoSettings.instance.isBetaChannel
-      ? UpdateTrack.beta
-      : UpdateTrack.stable;
+  static const UpdateTrack _track = UpdateTrack.stable;
 
   /// Formats a sequential build/patch number as `0.001` .. `0.999` .. `1.000`.
   static String formatDisplayVersion(int sequence) {

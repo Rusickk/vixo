@@ -214,13 +214,6 @@ class AppStrings {
       : 'Expand the top backdrop to half-screen height on title pages';
 
   // Updates
-  String get settingsUpdateChannel =>
-      isRu ? 'Канал обновлений' : 'Update channel';
-  String get settingsUpdateChannelDesc => isRu
-      ? 'Релиз — стабильные версии. Бета — ранний доступ к новым функциям.'
-      : 'Release — stable versions. Beta — early access to new features.';
-  String get channelRelease => isRu ? 'Релиз' : 'Release';
-  String get channelBeta => isRu ? 'Бета' : 'Beta';
   String get checkForUpdates =>
       isRu ? 'Проверить обновления' : 'Check for updates';
   String get checkingUpdates =>

@@ -4,14 +4,13 @@ on:
   push:
     branches:
       - main
-      - beta
     paths-ignore:
       - 'backend/**'
       - '**.md'
   workflow_dispatch:
 
 concurrency:
-  group: patch-${{ github.ref_name }}
+  group: patch-main
   cancel-in-progress: true
 
 jobs:
@@ -19,7 +18,7 @@ jobs:
   # 1. Android OTA Patch (Shorebird): pushes ONLY changed Dart code
   # ---------------------------------------------------------------------------
   android-patch:
-    name: Android OTA Patch (${{ github.ref_name }})
+    name: Android OTA Patch
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -42,18 +41,13 @@ jobs:
             echo "Skipping: shorebird.yaml or SHOREBIRD_TOKEN not set."
             exit 0
           fi
-          TRACK="stable"
-          if [ "${{ github.ref_name }}" = "beta" ]; then
-            TRACK="beta"
-          fi
-          echo "Publishing Shorebird Android patch to track: $TRACK"
-          shorebird patch android --release-version=latest --track="$TRACK" --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          shorebird patch android --release-version=latest --track=stable --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
 
   # ---------------------------------------------------------------------------
   # 2. Windows OTA Patch (Shorebird): pushes ONLY changed Dart code
   # ---------------------------------------------------------------------------
   windows-patch:
-    name: Windows OTA Patch (${{ github.ref_name }})
+    name: Windows OTA Patch
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -71,6 +65,4 @@ jobs:
             Write-Host "Skipping: shorebird.yaml or SHOREBIRD_TOKEN not set."
             exit 0
           }
-          $track = if ("${{ github.ref_name }}" -eq "beta") { "beta" } else { "stable" }
-          Write-Host "Publishing Shorebird Windows patch to track: $track"
-          shorebird patch windows --release-version=latest --track=$track --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
+          shorebird patch windows --release-version=latest --track=stable --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}

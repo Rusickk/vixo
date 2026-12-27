@@ -76,7 +76,6 @@ class _SettingsPageState extends State<SettingsPage> {
                   final useMica = VixoSettings.instance.useWindowsMica;
                   final largeBackdrop =
                       VixoSettings.instance.largeMobileBackdrop;
-                  final isBeta = VixoSettings.instance.isBetaChannel;
 
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,28 +244,6 @@ class _SettingsPageState extends State<SettingsPage> {
                         color: Colors.white.withValues(alpha: 0.10),
                       ),
                       const SizedBox(height: VixoSpacing.lg),
-
-                      // Update channel (Release / Beta)
-                      Text(
-                        strings.settingsUpdateChannel,
-                        style: VixoTypography.cardTitle,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        strings.settingsUpdateChannelDesc,
-                        style: VixoTypography.bodySmall,
-                      ),
-                      const SizedBox(height: VixoSpacing.sm),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 320),
-                        child: VixoSegmentedTabs(
-                          tabs: [strings.channelRelease, strings.channelBeta],
-                          selectedIndex: isBeta ? 1 : 0,
-                          onChanged: (i) => VixoSettings.instance
-                              .setUpdateChannel(i == 1 ? 'beta' : 'release'),
-                        ),
-                      ),
-                      const SizedBox(height: VixoSpacing.md),
 
                       // Check for updates button + version caption
                       Row(
