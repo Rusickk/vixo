@@ -94,16 +94,19 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Cache Shorebird, Pub & Gradle
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+
+      - name: Cache Shorebird Flutter, Pub & Gradle
         uses: actions/cache@v4
         with:
           path: |
-            ~/.shorebird/bin/cache
+            ~/.shorebird/bin/cache/flutter
             ~/.pub-cache
             ~/.gradle/caches
-          key: shorebird-linux-${{ hashFiles('pubspec.lock') }}
+          key: shorebird-linux-v2-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
-            shorebird-linux-
+            shorebird-linux-v2-
 
       - name: Decode Android signing keystore
         env:
@@ -114,9 +117,6 @@ jobs:
             echo "$KEYSTORE_B64" | base64 --decode > android/app/vixo-release.jks
             printf "%s\n" "$KEY_PROPS" > android/key.properties
           fi
-
-      - name: Setup Shorebird
-        uses: shorebirdtech/setup-shorebird@v1
 
       - name: Build Shorebird Android Release APK
         env:
@@ -151,18 +151,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Cache Shorebird & Pub
+      - name: Setup Shorebird
+        uses: shorebirdtech/setup-shorebird@v1
+
+      - name: Cache Shorebird Flutter & Pub
         uses: actions/cache@v4
         with:
           path: |
-            ~\.shorebird\bin\cache
+            ~\.shorebird\bin\cache\flutter
             ~\AppData\Local\Pub\Cache
-          key: shorebird-win-${{ hashFiles('pubspec.lock') }}
+          key: shorebird-win-v2-${{ hashFiles('pubspec.lock') }}
           restore-keys: |
-            shorebird-win-
-
-      - name: Setup Shorebird
-        uses: shorebirdtech/setup-shorebird@v1
+            shorebird-win-v2-
 
       - name: Build Shorebird Windows Release
         shell: pwsh
