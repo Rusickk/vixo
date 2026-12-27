@@ -146,10 +146,16 @@ class VixoUpdater {
   Future<void> exitAppForRestart() async {
     if (kIsWeb) return;
     if (Platform.isWindows) {
-      final exePath = Platform.resolvedExecutable;
+      final exePath = Platform.resolvedExecutable.replaceAll("'", "''");
       await Process.start(
-        'cmd.exe',
-        ['/c', 'timeout /t 1 /nobreak >nul && start "" "$exePath"'],
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-WindowStyle',
+          'Hidden',
+          '-Command',
+          "Start-Sleep -Milliseconds 600; Start-Process -FilePath '$exePath'",
+        ],
         mode: ProcessStartMode.detached,
       );
       exit(0);

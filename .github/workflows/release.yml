@@ -125,6 +125,7 @@ jobs:
           shorebird release android \
             --artifact apk \
             --target-platform android-arm64 \
+            --patch-group=vixo \
             --build-name=${{ needs.version.outputs.semver }} \
             --build-number=${{ needs.version.outputs.seq }} \
             --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
@@ -169,6 +170,7 @@ jobs:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
         run: |
           shorebird release windows `
+            --patch-group=vixo `
             --build-name=${{ needs.version.outputs.semver }} `
             --build-number=${{ needs.version.outputs.seq }} `
             --dart-define=VIXO_GITHUB_REPO=${{ github.repository }}
