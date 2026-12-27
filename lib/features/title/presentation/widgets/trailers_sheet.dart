@@ -168,21 +168,50 @@ class _TrailersSheetContentState extends State<_TrailersSheetContent> {
 
     if (_loading) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(
-          VixoSpacing.md,
-          4,
-          VixoSpacing.md,
-          VixoSpacing.lg,
-        ),
+        padding: const EdgeInsets.only(bottom: VixoSpacing.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (var i = 0; i < 3; i++) ...[
-              if (i > 0) const SizedBox(height: 8),
-              VixoShimmerBox(
-                width: double.infinity,
-                height: 83,
-                borderRadius: BorderRadius.circular(14),
+              if (i > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Colors.white.withValues(alpha: 0.08),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: VixoSpacing.md,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    VixoShimmerBox(
+                      width: 112,
+                      height: 63,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          VixoShimmerBox(
+                            width: double.infinity,
+                            height: 14,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          const SizedBox(height: 8),
+                          VixoShimmerBox(
+                            width: 120,
+                            height: 12,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ],
@@ -236,14 +265,13 @@ class _TrailersSheetContentState extends State<_TrailersSheetContent> {
           child: ListView.separated(
             controller: widget.scrollController,
             shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(
-              VixoSpacing.md,
-              2,
-              VixoSpacing.md,
-              VixoSpacing.lg,
-            ),
+            padding: const EdgeInsets.only(bottom: VixoSpacing.lg),
             itemCount: activeItems.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => Divider(
+              height: 1,
+              thickness: 1,
+              color: Colors.white.withValues(alpha: 0.08),
+            ),
             itemBuilder: (ctx, index) {
               final trailer = activeItems[index];
               return _TrailerRow(
@@ -341,11 +369,11 @@ class _TrailerRowState extends State<_TrailerRow> {
 
     final Color background;
     if (_pressed) {
-      background = const Color(0xFF303036).withValues(alpha: 0.94);
+      background = Colors.white.withValues(alpha: 0.08);
     } else if (_hovered) {
-      background = const Color(0xFF26262B).withValues(alpha: 0.86);
+      background = Colors.white.withValues(alpha: 0.04);
     } else {
-      background = VixoColors.surfaceElevated.withValues(alpha: 0.72);
+      background = Colors.transparent;
     }
 
     final ImagePair? thumb = trailer.thumbnail ??
@@ -381,89 +409,84 @@ class _TrailerRowState extends State<_TrailerRow> {
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
         onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _pressed ? 0.98 : 1.0,
-          duration: const Duration(milliseconds: 100),
-          curve: Curves.easeOutCubic,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: background,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 112,
-                  height: 63,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(9),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        VixoNetworkImage(
-                          image: thumb,
-                          fit: BoxFit.cover,
-                          errorFallback: ColoredBox(
-                            color: Colors.black.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        ColoredBox(
-                          color: Colors.black.withValues(alpha: 0.22),
-                        ),
-                        Center(
-                          child: Container(
-                            width: 30,
-                            height: 30,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.62),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Center(
-                              child: VixoIcon(
-                                VixoIcons.play,
-                                size: 14,
-                                color: VixoColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          padding: const EdgeInsets.symmetric(
+            horizontal: VixoSpacing.md,
+            vertical: 12,
+          ),
+          color: background,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 112,
+                height: 63,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Text(
-                        trailer.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: VixoTypography.body.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          height: 1.3,
+                      VixoNetworkImage(
+                        image: thumb,
+                        fit: BoxFit.cover,
+                        errorFallback: ColoredBox(
+                          color: Colors.black.withValues(alpha: 0.4),
                         ),
                       ),
-                      if (metaParts.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          metaParts.join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: VixoTypography.caption.copyWith(
-                            color: VixoColors.textSecondary,
+                      ColoredBox(
+                        color: Colors.black.withValues(alpha: 0.22),
+                      ),
+                      Center(
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.62),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Center(
+                            child: VixoIcon(
+                              VixoIcons.play,
+                              size: 14,
+                              color: VixoColors.textPrimary,
+                            ),
                           ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trailer.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: VixoTypography.body.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (metaParts.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        metaParts.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: VixoTypography.caption.copyWith(
+                          color: VixoColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
